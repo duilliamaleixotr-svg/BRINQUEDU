@@ -119,6 +119,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
 .desc-input-wrap .unidade{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--ok);min-width:24px;text-align:center}
 .desc-resultado{margin-top:8px;font-size:12px;color:var(--ok);font-weight:500;text-align:center;min-height:16px}
 
+/* ── SWITCH DESCONTO PROGRESSIVO ── */
+.desc-prog-wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.switch{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
+.switch input{opacity:0;width:0;height:0}
+.switch-track{position:absolute;cursor:pointer;inset:0;background:var(--c300);border-radius:20px;transition:background .15s}
+.switch-track::before{content:'';position:absolute;height:16px;width:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:transform .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch input:checked + .switch-track{background:var(--ok)}
+.switch input:checked + .switch-track::before{transform:translateX(16px)}
+.desconto-linha.desc-desativado{opacity:.5}
+
 /* ── CONTRATOS ── */
 .contratos-vazio{text-align:center;padding:60px 20px;color:var(--c400)}
 .contratos-vazio .big{font-size:48px;margin-bottom:16px}
@@ -495,7 +505,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
         <div class="card-titulo">Resumo do Orçamento</div>
         <div class="resumo-secao-titulo">Composição</div>
         <div class="resumo-linha"><span>Subtotal dos itens</span><strong id="rBrinquedos">R$ 0,00</strong></div>
-        <div class="desconto-linha" id="linhaDesc"><span>Desconto progressivo (5%)</span><strong id="rDesconto" style="color:var(--ok)">— R$ 0,00</strong></div>
+        <div class="desconto-linha desc-prog-wrap" id="linhaDesc">
+          <span style="display:flex;align-items:center;gap:8px">
+            <label class="switch">
+              <input type="checkbox" id="chkDescProg" checked onchange="toggleDescProg()">
+              <span class="switch-track"></span>
+            </label>
+            Desconto progressivo (5%)
+          </span>
+          <strong id="rDesconto" style="color:var(--ok)">— R$ 0,00</strong>
+        </div>
         <div class="desconto-linha" id="linhaDescManual" style="display:none"><span>Desconto adicional</span><strong id="rDescontoManual" style="color:var(--ok)">— R$ 0,00</strong></div>
         <div class="resumo-linha"><span>Frete / Deslocamento</span><strong id="rFrete">R$ 0,00</strong></div>
         <div class="alerta-desconto" id="avisoDesc"></div>
@@ -1058,6 +1077,10 @@ function toggle(label) {
   calcular();
 }
 
+function toggleDescProg() {
+  calcular();
+}
+
 function calcular() {
   let sub = 0, qtdAvulso = 0, desconto = 0;
   document.querySelectorAll('.chk-item:checked').forEach(el => {
@@ -1068,14 +1091,25 @@ function calcular() {
   // Somar monitores ao subtotal
   sub += monitorQtd * 100;
 
-  // ── Desconto progressivo: sempre 5% para 2 ou mais avulsos ──
-  const aviso  = document.getElementById('avisoDesc');
-  const linhaD = document.getElementById('linhaDesc');
+  // ── Desconto progressivo: 5% para 2 ou mais avulsos, se ativado ──
+  const aviso    = document.getElementById('avisoDesc');
+  const linhaD   = document.getElementById('linhaDesc');
+  const chkProg  = document.getElementById('chkDescProg');
+  const progAtivo = chkProg ? chkProg.checked : true;
+
+  linhaD.classList.toggle('desc-desativado', !progAtivo);
+
   if (qtdAvulso >= 2) {
-    desconto = sub * 0.05;
-    aviso.style.display = 'block';
-    aviso.innerText = '✅ Desconto de 5% aplicado (' + qtdAvulso + ' itens avulsos)';
     linhaD.style.display = 'flex';
+    if (progAtivo) {
+      desconto = sub * 0.05;
+      aviso.style.display = 'block';
+      aviso.innerText = '✅ Desconto de 5% aplicado (' + qtdAvulso + ' itens avulsos)';
+    } else {
+      desconto = 0;
+      aviso.style.display = 'block';
+      aviso.innerText = '⏸️ Desconto progressivo desativado (' + qtdAvulso + ' itens avulsos elegíveis)';
+    }
   } else {
     aviso.style.display = 'none';
     linhaD.style.display = 'none';
@@ -1665,6 +1699,7 @@ window.trocarAba             = trocarAba;
 window.trocarSubAba          = trocarSubAba;
 window.toggle                = toggle;
 window.setTipoDesconto       = setTipoDesconto;
+window.toggleDescProg        = toggleDescProg;
 window.calcular              = calcular;
 window.enviarWA              = enviarWA;
 window.salvarContrato        = salvarContrato;
