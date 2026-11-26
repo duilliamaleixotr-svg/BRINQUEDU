@@ -79,11 +79,19 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
 .monitor-qtd-ctrl{display:flex;align-items:center;gap:8px;flex-shrink:0}
 .monitor-btn{width:28px;height:28px;border-radius:7px;border:none;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:700;line-height:1;transition:background .15s,transform .1s;flex-shrink:0}
 .monitor-btn:active{transform:scale(.92)}
+.monitor-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
 .monitor-btn-minus{background:var(--c200);color:var(--c800)}
 .monitor-btn-minus:hover{background:var(--c300)}
 .monitor-btn-plus{background:var(--r);color:#fff}
 .monitor-btn-plus:hover{background:var(--r-dark)}
 .monitor-qtd-num{font-family:'Syne',sans-serif;font-weight:800;font-size:17px;color:var(--preto);min-width:22px;text-align:center;transition:color .15s}
+
+/* ── EDIÇÃO DE CONTRATO ── */
+.edit-banner{display:none;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;background:var(--warn-bg);border:1.5px solid #fcd34d;border-radius:var(--radius-lg);padding:14px 20px;margin-bottom:20px;color:var(--warn);font-size:13px}
+.edit-banner.visivel{display:flex}
+.edit-titulo{font-family:'Syne',sans-serif;font-weight:700;font-size:15px}
+.edit-aviso{margin-top:4px;line-height:1.5}
+.edit-extra{display:flex;align-items:center;gap:8px;margin-top:6px}
 
 /* ── SIDEBAR ── */
 .sidebar{position:sticky;top:102px}
@@ -366,6 +374,14 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
      ABA ORÇAMENTO
 ════════════════════════════════════════════ -->
 <div class="aba-conteudo ativa" id="aba-orcamento">
+  <div class="edit-banner" id="editBanner">
+    <div>
+      <div class="edit-titulo" id="editTitulo"></div>
+      <div class="edit-aviso" id="editAviso"></div>
+      <div id="editExtras"></div>
+    </div>
+    <button class="btn-sm btn-sm-cinza" onclick="cancelarEdicao()">✕ Cancelar edição</button>
+  </div>
   <div class="grid-orc">
     <div class="col-principal">
 
@@ -472,12 +488,21 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
             <div class="item-info-wrap"><span class="item-emoji">🧸</span><span class="item-nome">Escorregador de Plástico (3 degraus)</span></div>
             <span class="item-preco">R$ 50</span>
           </label>
-          <label class="item-produto" onclick="toggle(this)">
-            <input type="checkbox" class="chk-item" data-nome="Gangorrinha / Cavalo" data-preco="50">
-            <div class="item-check"><span class="item-check-icon">✓</span></div>
-            <div class="item-info-wrap"><span class="item-emoji">🎠</span><span class="item-nome">Gangorrinha / Cavalo</span></div>
-            <span class="item-preco">R$ 50</span>
-          </label>
+          <!-- ── GANGORRINHA / CAVALO COM SELETOR DE QUANTIDADE (máx. 3) ── -->
+          <div class="item-produto-monitor" id="gangorra-row">
+            <div class="item-info-wrap">
+              <span class="item-emoji">🎠</span>
+              <span class="item-nome" id="gangorra-nome-label">Gangorrinha / Cavalo</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;flex-shrink:0">
+              <span class="item-preco" style="color:var(--c600)" id="gangorra-preco-label">R$ 50 / un.</span>
+              <div class="monitor-qtd-ctrl">
+                <button class="monitor-btn monitor-btn-minus" id="gangorra-menos" onclick="alterarQtd('gangorra',-1)" title="Remover unidade">−</button>
+                <span class="monitor-qtd-num" id="gangorraQtd">0</span>
+                <button class="monitor-btn monitor-btn-plus" id="gangorra-mais" onclick="alterarQtd('gangorra',1)" title="Adicionar unidade (máx. 3)">+</button>
+              </div>
+            </div>
+          </div>
 
           <!-- ── MONITOR COM SELETOR DE QUANTIDADE ── -->
           <div class="item-produto-monitor" id="monitor-row">
@@ -488,9 +513,9 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
             <div style="display:flex;align-items:center;gap:12px;flex-shrink:0">
               <span class="item-preco" style="color:var(--c600)" id="monitor-preco-label">R$ 100 / un.</span>
               <div class="monitor-qtd-ctrl">
-                <button class="monitor-btn monitor-btn-minus" onclick="alterarMonitor(-1)" title="Remover monitor">−</button>
+                <button class="monitor-btn monitor-btn-minus" id="monitor-menos" onclick="alterarQtd('monitor',-1)" title="Remover monitor">−</button>
                 <span class="monitor-qtd-num" id="monitorQtd">0</span>
-                <button class="monitor-btn monitor-btn-plus" onclick="alterarMonitor(1)" title="Adicionar monitor">+</button>
+                <button class="monitor-btn monitor-btn-plus" id="monitor-mais" onclick="alterarQtd('monitor',1)" title="Adicionar monitor">+</button>
               </div>
             </div>
           </div>
@@ -542,7 +567,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
         <div class="resumo-linha" style="border-bottom:none"><span>Saldo na montagem</span><strong id="rSaldo" style="color:var(--r)">R$ —</strong></div>
         <div class="divider"></div>
         <button class="btn btn-r" onclick="enviarWA()">📲 Enviar via WhatsApp</button>
-        <button class="btn btn-preto" onclick="salvarContrato()">💾 Salvar Contrato</button>
+        <button class="btn btn-preto" id="btnSalvarContrato" onclick="salvarContrato()">💾 Salvar Contrato</button>
         <button class="btn" style="background:var(--c200);color:var(--c800)" onclick="imprimirContrato()">📄 Imprimir PDF</button>
         <p class="sinal-info">O valor de <strong>R$ 50,00</strong> confirma a reserva da data. O saldo é pago no ato da montagem.</p>
       </div>
@@ -763,7 +788,7 @@ import { initializeApp }    from "https://www.gstatic.com/firebasejs/10.12.2/fir
 import { getAnalytics }     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
 import {
   getFirestore, collection, addDoc, deleteDoc, doc,
-  onSnapshot, query, orderBy, runTransaction, setDoc, getDoc
+  onSnapshot, query, orderBy, runTransaction, setDoc, getDoc, updateDoc
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {
   getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut
@@ -840,8 +865,18 @@ let totalGlobal  = 0;
 let modalAtual   = null;
 let prowCount    = 1;
 
-// Quantidade de monitores selecionados
-let monitorQtd = 0;
+// Itens vendidos por quantidade
+const ITENS_QTD = {
+  gangorra: { nome: 'Gangorrinha / Cavalo',  preco: 50,  max: 3,  contaDesconto: true  },
+  monitor:  { nome: 'Monitor de Brinquedos', preco: 100, max: 10, contaDesconto: false }
+};
+let qtd       = { gangorra: 0, monitor: 0 };
+let precoUnit = { gangorra: ITENS_QTD.gangorra.preco, monitor: ITENS_QTD.monitor.preco };
+
+// Edição de contrato
+let editando    = null;  // dados do contrato em edição (null = orçamento novo)
+let itensExtras = [];    // itens do contrato que não existem mais no catálogo
+let salvando    = false;
 
 let unsubContratos = null;
 let unsubEntradas  = null;
@@ -940,6 +975,7 @@ async function fazerLogout() {
   if (unsubEntradas)  { unsubEntradas();  unsubEntradas  = null; }
   if (unsubSaidas)    { unsubSaidas();    unsubSaidas    = null; }
   contratos = []; entradas = []; saidas = [];
+  limparFormulario();
   await signOut(auth);
 }
 
@@ -1036,25 +1072,25 @@ function atualizarBadges() {
   else { badgeFin.textContent = ''; }
 }
 
-// ── MONITOR: alterar quantidade ───────────────────────────
-function alterarMonitor(delta) {
-  monitorQtd = Math.max(0, Math.min(10, monitorQtd + delta));
-  const el  = document.getElementById('monitorQtd');
-  const row = document.getElementById('monitor-row');
-  const lbl = document.getElementById('monitor-nome-label');
-  const prc = document.getElementById('monitor-preco-label');
-  if (el)  el.textContent = monitorQtd;
-  if (row) {
-    row.classList.toggle('ativo', monitorQtd > 0);
-  }
-  if (lbl) lbl.textContent = monitorQtd > 1
-    ? 'Monitor de Brinquedos ×' + monitorQtd
-    : 'Monitor de Brinquedos';
-  if (prc) prc.textContent = monitorQtd > 1
-    ? 'R$ ' + (monitorQtd * 100) + ',00'
-    : 'R$ 100 / un.';
-  if (prc) prc.style.color = monitorQtd > 0 ? 'var(--r)' : 'var(--c600)';
+// ── Itens por quantidade ──────────────────────────────────
+function alterarQtd(chave, delta) {
+  qtd[chave] = Math.max(0, Math.min(ITENS_QTD[chave].max, qtd[chave] + delta));
+  atualizarLinhaQtd(chave);
   calcular();
+}
+
+function atualizarLinhaQtd(chave) {
+  const item = ITENS_QTD[chave];
+  const n    = qtd[chave];
+  const unit = precoUnit[chave];
+  document.getElementById(chave + 'Qtd').textContent = n;
+  document.getElementById(chave + '-row').classList.toggle('ativo', n > 0);
+  document.getElementById(chave + '-nome-label').textContent = n > 1 ? item.nome + ' ×' + n : item.nome;
+  const prc = document.getElementById(chave + '-preco-label');
+  prc.textContent = n > 1 ? fmt(n * unit) : 'R$ ' + String(unit).replace('.', ',') + ' / un.';
+  prc.style.color = n > 0 ? 'var(--r)' : 'var(--c600)';
+  document.getElementById(chave + '-menos').disabled = n <= 0;
+  document.getElementById(chave + '-mais').disabled  = n >= item.max;
 }
 
 // ── ORÇAMENTO: cálculo ────────────────────────────────────
@@ -1088,8 +1124,12 @@ function calcular() {
     if (el.closest('#listaAvulsos')) qtdAvulso++;
   });
 
-  // Somar monitores ao subtotal
-  sub += monitorQtd * 100;
+  // Somar itens por quantidade (cada gangorrinha conta como 1 item avulso)
+  for (const chave in ITENS_QTD) {
+    sub += qtd[chave] * precoUnit[chave];
+    if (ITENS_QTD[chave].contaDesconto) qtdAvulso += qtd[chave];
+  }
+  itensExtras.forEach(i => sub += i.preco);
 
   // ── Desconto progressivo: 5% para 2 ou mais avulsos, se ativado ──
   const aviso    = document.getElementById('avisoDesc');
@@ -1153,18 +1193,28 @@ function coletarDados() {
   document.querySelectorAll('.chk-item:checked').forEach(el => {
     itens.push({ nome: el.dataset.nome, preco: parseFloat(el.dataset.preco) });
   });
-  // Incluir monitores nos itens
-  if (monitorQtd > 0) {
-    itens.push({
-      nome:  'Monitor de Brinquedos' + (monitorQtd > 1 ? ' (×' + monitorQtd + ')' : ''),
-      preco: monitorQtd * 100
-    });
+  // Incluir itens por quantidade
+  for (const chave in ITENS_QTD) {
+    const n = qtd[chave];
+    if (n > 0) {
+      itens.push({
+        nome:  ITENS_QTD[chave].nome + (n > 1 ? ' (×' + n + ')' : ''),
+        preco: n * precoUnit[chave],
+        qtd:   n
+      });
+    }
   }
+  itens.push(...itensExtras);
   const dataBruta = document.getElementById('eventoData').value;
   let dataF = 'Não informada';
   if (dataBruta) { const p = dataBruta.split('-'); dataF = p[2]+'/'+p[1]+'/'+p[0]; }
   return {
-    id: Date.now(),
+    id: editando ? editando.id : Date.now(),
+    ...(editando && editando.numero ? { numero: editando.numero } : {}),
+    frete:      parseFloat(document.getElementById('freteValor').value) || 0,
+    descProg:   document.getElementById('chkDescProg').checked,
+    descTipo:   tipoDesconto,
+    descValor:  parseFloat(document.getElementById('descontoValor').value) || 0,
     nome:       document.getElementById('clienteNome').value.trim()      || 'Não informado',
     cpf:        document.getElementById('clienteCPF').value.trim()       || 'Não informado',
     tel:        document.getElementById('clienteTelefone').value.trim()  || 'Não informado',
@@ -1178,28 +1228,229 @@ function coletarDados() {
     itens:      itens,
     total:      totalGlobal,
     saldo:      Math.max(0, totalGlobal - 50),
-    criadoEm:   new Date().toLocaleDateString('pt-BR')
+    criadoEm:   editando ? (editando.criadoEm || '') : new Date().toLocaleDateString('pt-BR')
   };
 }
 
 async function salvarContrato() {
-  const itens = [];
-  document.querySelectorAll('.chk-item:checked').forEach(el => itens.push(el.dataset.nome));
-  if (!itens.length && monitorQtd === 0) { alert('Selecione pelo menos um brinquedo!'); return; }
+  if (salvando) return;
   const dados = coletarDados();
+  if (!dados.itens.length) { alert('Selecione pelo menos um brinquedo!'); return; }
+  salvando = true;
+  document.getElementById('btnSalvarContrato').disabled = true;
   try {
-    setStatus('🔢 Gerando número do contrato…');
-    const numero = await getNextContractNumber();
-    dados.numero = numero;
-    setStatus('💾 Salvando…');
-    const dadosSeguros = { ...dados, cpf: await encryptCPF(dados.cpf) };
-    await addDoc(colContratos, dadosSeguros);
-    setStatus('');
-    alert('✅ Contrato ' + fmtNumContrato(numero) + ' de ' + dados.nome + ' salvo!\n\nAcesse "Contratos" ou "Agenda" para visualizar.');
+    if (editando) await salvarEdicao(dados);
+    else          await salvarNovo(dados);
   } catch(e) {
     setStatus('⚠️ Erro: ' + e.message);
     alert('Erro ao salvar: ' + e.message);
+  } finally {
+    salvando = false;
+    document.getElementById('btnSalvarContrato').disabled = false;
   }
+}
+
+async function salvarNovo(dados) {
+  setStatus('🔢 Gerando número do contrato…');
+  const numero = await getNextContractNumber();
+  dados.numero = numero;
+  setStatus('💾 Salvando…');
+  const dadosSeguros = { ...dados, cpf: await encryptCPF(dados.cpf) };
+  await addDoc(colContratos, dadosSeguros);
+  setStatus('');
+  alert('✅ Contrato ' + fmtNumContrato(numero) + ' de ' + dados.nome + ' salvo!\n\nAcesse "Contratos" ou "Agenda" para visualizar.');
+}
+
+async function salvarEdicao(dados) {
+  const ed       = editando;
+  const recebido = getTotalPago(ed.docId);
+  if (recebido > dados.total + 0.005 &&
+      !confirm('Atenção: já foram recebidos ' + fmt(recebido) + ', mais que o novo total de ' + fmt(dados.total) + '.\n\nSalvar mesmo assim?')) return;
+
+  // id, número e data de criação do contrato original não são alterados
+  const { id, numero, criadoEm, cpf, ...campos } = dados;
+  // Se o CPF salvo não pôde ser lido e o campo ficou vazio, mantém o original
+  if (!(ed.cpfIlegivel && cpf === 'Não informado')) campos.cpf = await encryptCPF(cpf);
+  campos.atualizadoEm = new Date().toLocaleDateString('pt-BR');
+
+  setStatus('💾 Salvando alterações…');
+  await updateDoc(doc(db, "contratos", ed.docId), campos);
+
+  // Atualiza nome e total nas entradas financeiras vinculadas
+  let avisoEntradas = '';
+  try {
+    await Promise.all(entradas
+      .filter(e => e.contratoDocId === ed.docId)
+      .map(e => updateDoc(doc(db, "entradas", e._docId), { contratoNome: dados.nome, contratoTotal: dados.total })));
+  } catch(e) {
+    console.warn('Erro ao atualizar entradas vinculadas:', e);
+    avisoEntradas = '\n\n⚠️ As entradas financeiras vinculadas não puderam ser atualizadas: ' + e.message;
+  }
+
+  setStatus('✅ Conectado');
+  limparFormulario();
+  irParaAba('contratos');
+  alert('✅ Contrato ' + fmtNumContrato(ed.numero) + ' atualizado!' + avisoEntradas);
+}
+
+// ── Edição de contratos ───────────────────────────────────
+const CAMPOS_FORM = ['clienteNome','clienteCPF','clienteTelefone','clienteEmail','clienteEndereco','festaEndereco','eventoData','horarioInicio','horarioTermino'];
+
+function irParaAba(id) {
+  trocarAba(id, document.querySelector('.aba-btn[onclick*="\'' + id + '\'"]'));
+  window.scrollTo({ top: 0 });
+}
+
+function formularioPreenchido() {
+  return CAMPOS_FORM.some(id => document.getElementById(id).value.trim()) ||
+    !!document.querySelector('.chk-item:checked') ||
+    Object.values(qtd).some(n => n > 0);
+}
+
+function limparFormulario() {
+  editando = null;
+  itensExtras = [];
+  CAMPOS_FORM.forEach(id => document.getElementById(id).value = '');
+  document.getElementById('freteValor').value = 0;
+  document.getElementById('chkDescProg').checked = true;
+  document.querySelectorAll('.chk-item').forEach(el => {
+    el.checked = false;
+    const label = el.closest('.item-produto');
+    label.classList.remove('selecionado');
+    if (el.dataset.precoOriginal) definirPrecoItem(el, parseFloat(el.dataset.precoOriginal));
+  });
+  for (const chave in ITENS_QTD) {
+    qtd[chave] = 0;
+    precoUnit[chave] = ITENS_QTD[chave].preco;
+    atualizarLinhaQtd(chave);
+  }
+  atualizarModoEdicao();
+  setTipoDesconto('pct'); // também recalcula
+}
+
+// Mantém no formulário o preço que foi contratado
+function definirPrecoItem(el, preco) {
+  if (!el.dataset.precoOriginal) el.dataset.precoOriginal = el.dataset.preco;
+  el.dataset.preco = preco;
+  el.closest('.item-produto').querySelector('.item-preco').textContent = 'R$ ' + String(preco).replace('.', ',');
+}
+
+function atualizarModoEdicao(avisos) {
+  document.getElementById('editBanner').classList.toggle('visivel', !!editando);
+  document.getElementById('btnSalvarContrato').textContent = editando ? '💾 Salvar Alterações' : '💾 Salvar Contrato';
+  if (!editando) return;
+  document.getElementById('editTitulo').textContent = '✏️ Editando contrato ' + fmtNumContrato(editando.numero) + ' — ' + editando.nome;
+  if (avisos) document.getElementById('editAviso').textContent = avisos.join(' ');
+  document.getElementById('editExtras').innerHTML = itensExtras.map((i, n) =>
+    '<div class="edit-extra"><span>Item fora do catálogo atual: <strong>' + escHTML(i.nome) + '</strong> (' + fmt(i.preco) + ')</span>' +
+    '<button class="btn-sm btn-sm-danger" onclick="removerExtra(' + n + ')">Remover</button></div>'
+  ).join('');
+}
+
+function removerExtra(n) {
+  itensExtras.splice(n, 1);
+  atualizarModoEdicao();
+  calcular();
+}
+
+function editarContrato(docId) {
+  const c = contratos.find(x => x._docId === docId);
+  if (!c) return;
+  if ((editando || formularioPreenchido()) &&
+      !confirm('O que está preenchido na aba Orçamento será substituído pelos dados deste contrato. Continuar?')) return;
+  carregarContrato(c);
+  irParaAba('orcamento');
+}
+
+function carregarContrato(c) {
+  limparFormulario();
+  const cpfIlegivel = c.cpf === '***';
+  editando = { docId: c._docId, id: c.id, numero: c.numero, nome: c.nome, criadoEm: c.criadoEm, cpfIlegivel };
+
+  const limpo = v => (!v || v === 'Não informado' || v === '--:--') ? '' : v;
+  const valores = {
+    clienteNome:     limpo(c.nome),
+    clienteCPF:      cpfIlegivel ? '' : limpo(c.cpf),
+    clienteTelefone: limpo(c.tel),
+    clienteEmail:    limpo(c.email),
+    clienteEndereco: limpo(c.endCliente),
+    festaEndereco:   c.endFesta === c.endCliente ? '' : limpo(c.endFesta),
+    eventoData:      c.dataISO || '',
+    horarioInicio:   limpo(c.hInicio),
+    horarioTermino:  limpo(c.hTermino)
+  };
+  for (const id in valores) document.getElementById(id).value = valores[id];
+
+  // Itens
+  (c.itens || []).forEach(item => {
+    const nome  = typeof item === 'string' ? item : item.nome;
+    const preco = typeof item === 'string' ? NaN : Number(item.preco);
+    const m     = nome.match(/^(.*?)(?: \(×(\d+)\))?$/);
+    const n     = Number(item.qtd || m[2] || 1);
+    const chave = Object.keys(ITENS_QTD).find(k => ITENS_QTD[k].nome === m[1]);
+
+    if (chave && qtd[chave] + n <= ITENS_QTD[chave].max) {
+      qtd[chave] += n;
+      if (Number.isFinite(preco)) precoUnit[chave] = preco / n;
+      atualizarLinhaQtd(chave);
+      return;
+    }
+    const chk = [...document.querySelectorAll('.chk-item')].find(el => el.dataset.nome === nome && !el.checked);
+    if (chk) {
+      chk.checked = true;
+      chk.closest('.item-produto').classList.add('selecionado');
+      if (Number.isFinite(preco) && preco !== parseFloat(chk.dataset.preco)) definirPrecoItem(chk, preco);
+      return;
+    }
+    itensExtras.push({ nome, preco: preco || 0 });
+  });
+
+  // Frete e descontos
+  const avisos = ['Altere o que precisar e clique em "Salvar Alterações". O número do contrato é mantido.'];
+  const frete  = document.getElementById('freteValor');
+  if (c.descTipo) {
+    frete.value = c.frete || 0;
+    document.getElementById('chkDescProg').checked = c.descProg !== false;
+    setTipoDesconto(c.descTipo);
+    document.getElementById('descontoValor').value = c.descValor || '';
+  } else {
+    // Contratos antigos não guardavam frete/desconto: deduz a partir do total salvo
+    calcular();
+    let sub = 0, qtdAvulso = 0;
+    document.querySelectorAll('.chk-item:checked').forEach(el => {
+      sub += parseFloat(el.dataset.preco);
+      if (el.closest('#listaAvulsos')) qtdAvulso++;
+    });
+    for (const chave in ITENS_QTD) {
+      sub += qtd[chave] * precoUnit[chave];
+      if (ITENS_QTD[chave].contaDesconto) qtdAvulso += qtd[chave];
+    }
+    itensExtras.forEach(i => sub += i.preco);
+
+    const total = c.total || 0;
+    let base = sub;
+    if (qtdAvulso >= 2) {
+      if (Math.abs(total - sub) < 0.01) document.getElementById('chkDescProg').checked = false;
+      else base = sub * 0.95;
+    }
+    const dif = Math.round((total - base) * 100) / 100;
+    if (dif > 0) frete.value = dif;
+    if (dif < 0) {
+      setTipoDesconto('reais');
+      document.getElementById('descontoValor').value = -dif;
+    }
+    avisos.push('⚠️ Este contrato foi salvo antes desta atualização: frete e desconto foram deduzidos do total salvo. Confira antes de salvar.');
+  }
+  if (cpfIlegivel) avisos.push('⚠️ O CPF salvo não pôde ser lido. Deixe o campo vazio para mantê-lo.');
+
+  atualizarModoEdicao(avisos);
+  calcular();
+}
+
+function cancelarEdicao() {
+  if (!confirm('Cancelar a edição? As alterações não salvas serão perdidas.')) return;
+  limparFormulario();
+  irParaAba('contratos');
 }
 
 function enviarWA() {
@@ -1259,6 +1510,7 @@ function renderContratos(lista) {
       '</div>' +
       '<div class="contrato-acoes">' +
       '<button class="btn-sm btn-sm-r"    onclick="verContrato(\''    + escHTML(c._docId) + '\')">👁 Ver</button>' +
+      '<button class="btn-sm btn-sm-cinza" onclick="editarContrato(\'' + escHTML(c._docId) + '\')">✏️ Editar</button>' +
       '<button class="btn-sm btn-sm-cinza" onclick="waContrato(\''     + escHTML(c._docId) + '\')">📲 WA</button>' +
       '<button class="btn-sm btn-sm-danger" onclick="excluirContrato(\'' + escHTML(c._docId) + '\')">🗑 Excluir</button>' +
       '</div>' +
@@ -1694,7 +1946,10 @@ function renderSaidas() {
 }
 
 // ── Expor ao HTML (module scope) ──────────────────────────
-window.alterarMonitor        = alterarMonitor;
+window.alterarQtd            = alterarQtd;
+window.editarContrato        = editarContrato;
+window.cancelarEdicao        = cancelarEdicao;
+window.removerExtra          = removerExtra;
 window.trocarAba             = trocarAba;
 window.trocarSubAba          = trocarSubAba;
 window.toggle                = toggle;
@@ -1724,6 +1979,9 @@ window.salvarEntrada         = salvarEntrada;
 window.excluirEntrada        = excluirEntrada;
 window.salvarSaida           = salvarSaida;
 window.excluirSaida          = excluirSaida;
+
+// Estado inicial dos seletores de quantidade
+Object.keys(ITENS_QTD).forEach(atualizarLinhaQtd);
 </script>
 </body>
 </html>
