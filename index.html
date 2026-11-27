@@ -127,6 +127,16 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
 .desc-input-wrap .unidade{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;color:var(--ok);min-width:24px;text-align:center}
 .desc-resultado{margin-top:8px;font-size:12px;color:var(--ok);font-weight:500;text-align:center;min-height:16px}
 
+/* ── SINAL EDITÁVEL ── */
+@media(min-width:901px){.sidebar{max-height:calc(100vh - 114px);overflow-y:auto}}
+.sinal-bloco{background:var(--c100);border:1px solid var(--c200);border-radius:var(--radius);padding:12px;margin:4px 0 6px}
+.sinal-bloco .tipo-toggle{border-color:var(--c300)}
+.sinal-bloco .tipo-toggle button{color:var(--c800)}
+.sinal-bloco .tipo-toggle button.ativo{background:var(--preto);color:#fff}
+.sinal-bloco .desc-input-wrap input{width:100%;min-width:0;border-color:var(--c300);color:var(--preto)}
+.sinal-bloco .desc-input-wrap input:focus{border-color:var(--r)}
+.sinal-bloco .desc-input-wrap .unidade,.sinal-bloco .desc-resultado{color:var(--c600)}
+
 /* ── SWITCH DESCONTO PROGRESSIVO ── */
 .desc-prog-wrap{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .switch{position:relative;display:inline-block;width:36px;height:20px;flex-shrink:0}
@@ -563,13 +573,24 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
         </div>
         <div class="divider"></div>
         <div class="resumo-secao-titulo">Pagamento</div>
-        <div class="resumo-linha"><span>Sinal (reserva)</span><strong>R$ 50,00</strong></div>
+        <div class="resumo-linha" style="border-bottom:none"><span>Sinal (reserva)</span><strong id="rSinal">R$ —</strong></div>
+        <div class="sinal-bloco">
+          <div class="tipo-toggle">
+            <button type="button" id="btnSinalPct" onclick="setTipoSinal('pct')">% Porcentagem</button>
+            <button type="button" id="btnSinalReais" class="ativo" onclick="setTipoSinal('reais')">R$ Valor fixo</button>
+          </div>
+          <div class="desc-input-wrap">
+            <input type="number" id="sinalValor" min="0" step="0.01" value="50" aria-label="Valor do sinal" oninput="editarSinal()">
+            <span class="unidade" id="sinalUnidade">R$</span>
+          </div>
+          <div class="desc-resultado" id="sinalResultado"></div>
+        </div>
         <div class="resumo-linha" style="border-bottom:none"><span>Saldo na montagem</span><strong id="rSaldo" style="color:var(--r)">R$ —</strong></div>
         <div class="divider"></div>
         <button class="btn btn-r" onclick="enviarWA()">📲 Enviar via WhatsApp</button>
         <button class="btn btn-preto" id="btnSalvarContrato" onclick="salvarContrato()">💾 Salvar Contrato</button>
         <button class="btn" style="background:var(--c200);color:var(--c800)" onclick="imprimirContrato()">📄 Imprimir PDF</button>
-        <p class="sinal-info">O valor de <strong>R$ 50,00</strong> confirma a reserva da data. O saldo é pago no ato da montagem.</p>
+        <p class="sinal-info">O valor de <strong id="rSinalInfo">R$ 50,00</strong> confirma a reserva da data. O saldo é pago no ato da montagem.</p>
       </div>
     </aside>
   </div>
@@ -878,6 +899,13 @@ let editando    = null;  // dados do contrato em edição (null = orçamento nov
 let itensExtras = [];    // itens do contrato que não existem mais no catálogo
 let salvando    = false;
 
+// Sinal (entrada)
+const SINAL_PADRAO = 50;
+let tipoSinal     = 'reais';
+let sinalAnterior = null;  // permite voltar ao valor exato ao alternar R$ / %
+let sinalGlobal   = 0;
+let saldoGlobal   = 0;
+
 let unsubContratos = null;
 let unsubEntradas  = null;
 let unsubSaidas    = null;
@@ -1106,6 +1134,70 @@ function setTipoDesconto(tipo) {
   calcular();
 }
 
+// ── SINAL ─────────────────────────────────────────────────
+function fmtPct(v) {
+  return String(Math.round(v * 100) / 100).replace('.', ',') + '%';
+}
+
+function aplicarTipoSinal(tipo, valor) {
+  tipoSinal = tipo;
+  document.getElementById('btnSinalPct').classList.toggle('ativo', tipo === 'pct');
+  document.getElementById('btnSinalReais').classList.toggle('ativo', tipo === 'reais');
+  document.getElementById('sinalUnidade').innerText = tipo === 'pct' ? '%' : 'R$';
+  document.getElementById('sinalValor').value = valor;
+}
+
+// Alterna entre R$ e % convertendo para o valor equivalente
+function setTipoSinal(tipo) {
+  if (tipo === tipoSinal) return;
+  const atual = { tipo: tipoSinal, valor: document.getElementById('sinalValor').value };
+  let novo;
+  if (sinalAnterior && sinalAnterior.tipo === tipo) novo = sinalAnterior.valor;
+  else if (totalGlobal > 0) {
+    const equivalente = tipo === 'pct' ? sinalGlobal / totalGlobal * 100 : sinalGlobal;
+    novo = Math.round(equivalente * 100) / 100;
+  } else novo = tipo === 'reais' ? SINAL_PADRAO : '';
+  sinalAnterior = atual;
+  aplicarTipoSinal(tipo, novo);
+  calcular();
+}
+
+function editarSinal() {
+  sinalAnterior = null;
+  calcular();
+}
+
+function lerSinal() {
+  const v = Math.max(0, parseFloat(document.getElementById('sinalValor').value) || 0);
+  return tipoSinal === 'pct' ? Math.min(v, 100) : v;
+}
+
+function calcularSinal() {
+  const valor      = lerSinal();
+  const totalCent  = Math.round(totalGlobal * 100);
+  const pedidoCent = Math.round(tipoSinal === 'pct' ? totalCent * valor / 100 : valor * 100);
+  const sinalCent  = Math.min(pedidoCent, totalCent);
+  sinalGlobal = sinalCent / 100;
+  saldoGlobal = (totalCent - sinalCent) / 100;
+
+  let nota = '';
+  if (totalCent > 0) {
+    if (tipoSinal === 'reais' && pedidoCent > totalCent) nota = 'Sinal limitado ao total do orçamento';
+    else if (tipoSinal === 'reais') nota = 'Equivale a ' + fmtPct(sinalCent / totalCent * 100) + ' do total';
+    else nota = fmtPct(valor) + ' de ' + fmt(totalGlobal) + ' = ' + fmt(sinalGlobal);
+  }
+  document.getElementById('sinalResultado').innerText = nota;
+  document.getElementById('rSinal').innerText     = fmt(sinalGlobal);
+  document.getElementById('rSinalInfo').innerText = fmt(sinalGlobal);
+  document.getElementById('rSaldo').innerText     = fmt(saldoGlobal);
+}
+
+// Texto do sinal de um contrato (contratos antigos usavam R$ 50 fixos)
+function textoSinal(c) {
+  const sinal = typeof c.sinal === 'number' ? c.sinal : Math.min(SINAL_PADRAO, c.total || 0);
+  return fmt(sinal) + (c.sinalTipo === 'pct' ? ' (' + fmtPct(c.sinalValor) + ')' : '');
+}
+
 function toggle(label) {
   const chk = label.querySelector('input[type="checkbox"]');
   chk.checked = !chk.checked;
@@ -1185,7 +1277,7 @@ function calcular() {
   document.getElementById('rDesconto').innerText   = '— ' + fmt(desconto);
   document.getElementById('rFrete').innerText      = fmt(frete);
   document.getElementById('rTotal').innerText      = fmt(totalGlobal);
-  document.getElementById('rSaldo').innerText      = fmt(Math.max(0, totalGlobal - 50));
+  calcularSinal();
 }
 
 function coletarDados() {
@@ -1227,7 +1319,10 @@ function coletarDados() {
     hTermino:   document.getElementById('horarioTermino').value || '--:--',
     itens:      itens,
     total:      totalGlobal,
-    saldo:      Math.max(0, totalGlobal - 50),
+    sinal:      sinalGlobal,
+    sinalTipo:  tipoSinal,
+    sinalValor: lerSinal(),
+    saldo:      saldoGlobal,
     criadoEm:   editando ? (editando.criadoEm || '') : new Date().toLocaleDateString('pt-BR')
   };
 }
@@ -1325,6 +1420,8 @@ function limparFormulario() {
     atualizarLinhaQtd(chave);
   }
   atualizarModoEdicao();
+  sinalAnterior = null;
+  aplicarTipoSinal('reais', SINAL_PADRAO);
   setTipoDesconto('pct'); // também recalcula
 }
 
@@ -1443,6 +1540,9 @@ function carregarContrato(c) {
   }
   if (cpfIlegivel) avisos.push('⚠️ O CPF salvo não pôde ser lido. Deixe o campo vazio para mantê-lo.');
 
+  // Sinal
+  if (c.sinalTipo) aplicarTipoSinal(c.sinalTipo, c.sinalValor ?? SINAL_PADRAO);
+
   atualizarModoEdicao(avisos);
   calcular();
 }
@@ -1461,7 +1561,7 @@ function enviarWA() {
   msg += '⏰ *Horário:* ' + dados.hInicio + ' às ' + dados.hTermino + '\n';
   if (dados.endFesta !== 'Não informado') msg += '📍 *Local:* ' + dados.endFesta + '\n';
   msg += '\n📦 *Brinquedos:*\n• ' + dados.itens.map(i=>i.nome).join('\n• ') + '\n\n';
-  msg += '━━━━━━━━━━━━\n💰 *Total: ' + fmt(dados.total) + '*\n✅ *Sinal:* R$ 50,00\n💵 *Saldo:* ' + fmt(dados.saldo) + ' (na montagem)\n━━━━━━━━━━━━\n\nPosso garantir essa data? 🎉';
+  msg += '━━━━━━━━━━━━\n💰 *Total: ' + fmt(dados.total) + '*\n✅ *Sinal:* ' + textoSinal(dados) + '\n💵 *Saldo:* ' + fmt(dados.saldo) + ' (na montagem)\n━━━━━━━━━━━━\n\nPosso garantir essa data? 🎉';
   window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
 }
 
@@ -1546,7 +1646,7 @@ function gerarHTMLContrato(c) {
     '<div class="ct-secao"><h4>Brinquedos Locados</h4><div class="ct-caixa">' + itensHtml + '</div></div>' +
     '<div class="ct-secao"><h4>Valores</h4><div class="ct-valores">' +
     '<div class="ct-valor-item"><div class="lbl">Total da Locação</div><div class="val">R$ ' + (c.total||0).toFixed(2).replace('.',',') + '</div></div>' +
-    '<div class="ct-valor-item"><div class="lbl">Sinal (entrada)</div><div class="val">R$ 50,00</div></div>' +
+    '<div class="ct-valor-item"><div class="lbl">Sinal (entrada)</div><div class="val">' + textoSinal(c) + '</div></div>' +
     '<div class="ct-valor-item" style="grid-column:1/-1"><div class="lbl">Saldo Restante — pago no ato da montagem</div><div class="val">R$ ' + (c.saldo||0).toFixed(2).replace('.',',') + '</div></div>' +
     '</div></div>' +
     '<div class="ct-secao"><h4>Cláusulas Contratuais e de Segurança</h4><div class="ct-clausulas">' +
@@ -1579,7 +1679,7 @@ function imprimirModalContrato() {
 function waContrato(docId) {
   const c = contratos.find(x => x._docId === docId);
   if (!c) return;
-  let msg = '🎡 *BRINQUEDU* 🎡\n\nOlá, *' + c.nome + '*!\nContrato ' + fmtNumContrato(c.numero) + '\n\n📅 ' + c.dataF + ' · ⏰ ' + c.hInicio + ' às ' + c.hTermino + '\n📍 ' + c.endFesta + '\n\n📦 *Brinquedos:*\n• ' + c.itens.map(i=>i.nome||i).join('\n• ') + '\n\n💰 *Total: ' + fmt(c.total) + '*\n✅ Sinal: R$ 50,00\n💵 Saldo: ' + fmt(c.saldo) + '\n\nPosso confirmar? 🎉';
+  let msg = '🎡 *BRINQUEDU* 🎡\n\nOlá, *' + c.nome + '*!\nContrato ' + fmtNumContrato(c.numero) + '\n\n📅 ' + c.dataF + ' · ⏰ ' + c.hInicio + ' às ' + c.hTermino + '\n📍 ' + c.endFesta + '\n\n📦 *Brinquedos:*\n• ' + c.itens.map(i=>i.nome||i).join('\n• ') + '\n\n💰 *Total: ' + fmt(c.total) + '*\n✅ Sinal: ' + textoSinal(c) + '\n💵 Saldo: ' + fmt(c.saldo) + '\n\nPosso confirmar? 🎉';
   window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
 }
 
@@ -1946,6 +2046,8 @@ function renderSaidas() {
 }
 
 // ── Expor ao HTML (module scope) ──────────────────────────
+window.setTipoSinal          = setTipoSinal;
+window.editarSinal           = editarSinal;
 window.alterarQtd            = alterarQtd;
 window.editarContrato        = editarContrato;
 window.cancelarEdicao        = cancelarEdicao;
@@ -1982,6 +2084,7 @@ window.excluirSaida          = excluirSaida;
 
 // Estado inicial dos seletores de quantidade
 Object.keys(ITENS_QTD).forEach(atualizarLinhaQtd);
+calcular();
 </script>
 </body>
 </html>
