@@ -399,7 +399,12 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
         <div class="card-titulo"><span class="num-badge">1</span> Dados do Cliente &amp; Evento</div>
         <div class="grid-2">
           <div class="form-grupo"><label>Nome do Cliente</label><input type="text" id="clienteNome" placeholder="Ex: Jussara Moreira"></div>
-          <div class="form-grupo"><label>CPF</label><input type="text" id="clienteCPF" placeholder="000.000.000-00"></div>
+          <div class="form-grupo"><label>Documento (CPF ou CNPJ)</label>
+            <div style="display:flex;gap:8px">
+              <select id="clienteDocTipo" onchange="trocarDocTipo()" style="flex:0 0 92px;width:92px" aria-label="Tipo de documento"><option value="cpf">CPF</option><option value="cnpj">CNPJ</option></select>
+              <input type="text" id="clienteCPF" inputmode="numeric" placeholder="000.000.000-00" oninput="mascararDoc()" style="min-width:0">
+            </div>
+          </div>
         </div>
         <div class="grid-2">
           <div class="form-grupo"><label>Telefone</label><input type="text" id="clienteTelefone" placeholder="(19) 99999-9999"></div>
@@ -408,12 +413,15 @@ body{font-family:'DM Sans',sans-serif;background:var(--c100);color:var(--preto);
         <div class="form-grupo"><label>Endereço do Cliente</label><input type="text" id="clienteEndereco" placeholder="Rua, Número, Bairro, Cidade/SP"></div>
         <div class="form-grupo"><label>Endereço da Festa (se diferente)</label><input type="text" id="festaEndereco" placeholder="Local de montagem dos brinquedos"></div>
         <div class="grid-2">
-          <div class="form-grupo"><label>Data do Evento</label><input type="date" id="eventoData"></div>
-          <div class="form-grupo"><label>Frete Adicional (R$)</label><input type="number" id="freteValor" value="0" min="0" oninput="calcular()"></div>
+          <div class="form-grupo"><label>Data de Início</label><input type="date" id="eventoData" onchange="ajustarDataFim()"></div>
+          <div class="form-grupo"><label>Data Final (se durar mais de um dia)</label><input type="date" id="eventoDataFim"></div>
         </div>
         <div class="grid-2">
           <div class="form-grupo"><label>Horário de Início</label><input type="time" id="horarioInicio"></div>
           <div class="form-grupo"><label>Horário de Término</label><input type="time" id="horarioTermino"></div>
+        </div>
+        <div class="grid-2">
+          <div class="form-grupo"><label>Frete Adicional (R$)</label><input type="number" id="freteValor" value="0" min="0" oninput="calcular()"></div>
         </div>
       </div>
 
@@ -1134,6 +1142,67 @@ function setTipoDesconto(tipo) {
   calcular();
 }
 
+// ── DOCUMENTO (CPF / CNPJ) ────────────────────────────────
+function formatarDoc(tipo, valor) {
+  const d = String(valor).replace(/\D/g, '').slice(0, tipo === 'cnpj' ? 14 : 11);
+  if (tipo === 'cnpj') {
+    return d.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+            .replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+  }
+  return d.replace(/^(\d{3})(\d)/, '$1.$2').replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1-$2');
+}
+
+function tipoDoc() { return document.getElementById('clienteDocTipo').value; }
+
+function atualizarPlaceholderDoc() {
+  document.getElementById('clienteCPF').placeholder = tipoDoc() === 'cnpj' ? '00.000.000/0000-00' : '000.000.000-00';
+}
+
+function trocarDocTipo() {
+  const el = document.getElementById('clienteCPF');
+  atualizarPlaceholderDoc();
+  el.value = formatarDoc(tipoDoc(), el.value);
+}
+
+function mascararDoc() {
+  const el = document.getElementById('clienteCPF');
+  el.value = formatarDoc(tipoDoc(), el.value);
+}
+
+function rotuloDoc(c) { return c.docTipo === 'cnpj' ? 'CNPJ' : 'CPF'; }
+
+// ── PERÍODO DO EVENTO ──────────────────────────────────────
+function isoData(a, m, d) {
+  return a + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+
+function fimISO(c) {
+  return (c.dataFimISO && c.dataFimISO > c.dataISO) ? c.dataFimISO : c.dataISO;
+}
+
+function temPeriodo(c) {
+  return !!(c.dataISO && c.dataFimISO && c.dataFimISO > c.dataISO);
+}
+
+function periodoF(c) {
+  return temPeriodo(c) ? c.dataF + ' a ' + c.dataFimF : c.dataF;
+}
+
+function ajustarDataFim() {
+  const ini = document.getElementById('eventoData').value;
+  const fim = document.getElementById('eventoDataFim');
+  fim.min = ini || '';
+  if (ini && fim.value && fim.value < ini) fim.value = '';
+}
+
+function validarDatas() {
+  const ini = document.getElementById('eventoData').value;
+  const fim = document.getElementById('eventoDataFim').value;
+  if (fim && !ini) { alert('Informe a data de início do evento.'); return false; }
+  if (fim && fim < ini) { alert('A data final não pode ser anterior à data de início.'); return false; }
+  return true;
+}
+
 // ── SINAL ─────────────────────────────────────────────────
 function fmtPct(v) {
   return String(Math.round(v * 100) / 100).replace('.', ',') + '%';
@@ -1298,8 +1367,12 @@ function coletarDados() {
   }
   itens.push(...itensExtras);
   const dataBruta = document.getElementById('eventoData').value;
+  const fmtData = iso => { const p = iso.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; };
   let dataF = 'Não informada';
-  if (dataBruta) { const p = dataBruta.split('-'); dataF = p[2]+'/'+p[1]+'/'+p[0]; }
+  if (dataBruta) dataF = fmtData(dataBruta);
+  // Data final só vale se for depois da inicial
+  let dataFimBruta = document.getElementById('eventoDataFim').value;
+  if (!dataBruta || dataFimBruta <= dataBruta) dataFimBruta = '';
   return {
     id: editando ? editando.id : Date.now(),
     ...(editando && editando.numero ? { numero: editando.numero } : {}),
@@ -1315,6 +1388,9 @@ function coletarDados() {
     endFesta:   document.getElementById('festaEndereco').value.trim()    || document.getElementById('clienteEndereco').value.trim() || 'Não informado',
     dataISO:    dataBruta,
     dataF:      dataF,
+    dataFimISO: dataFimBruta,
+    dataFimF:   dataFimBruta ? fmtData(dataFimBruta) : '',
+    docTipo:    tipoDoc(),
     hInicio:    document.getElementById('horarioInicio').value  || '--:--',
     hTermino:   document.getElementById('horarioTermino').value || '--:--',
     itens:      itens,
@@ -1329,6 +1405,7 @@ function coletarDados() {
 
 async function salvarContrato() {
   if (salvando) return;
+  if (!validarDatas()) return;
   const dados = coletarDados();
   if (!dados.itens.length) { alert('Selecione pelo menos um brinquedo!'); return; }
   salvando = true;
@@ -1389,7 +1466,7 @@ async function salvarEdicao(dados) {
 }
 
 // ── Edição de contratos ───────────────────────────────────
-const CAMPOS_FORM = ['clienteNome','clienteCPF','clienteTelefone','clienteEmail','clienteEndereco','festaEndereco','eventoData','horarioInicio','horarioTermino'];
+const CAMPOS_FORM = ['clienteNome','clienteCPF','clienteTelefone','clienteEmail','clienteEndereco','festaEndereco','eventoData','eventoDataFim','horarioInicio','horarioTermino'];
 
 function irParaAba(id) {
   trocarAba(id, document.querySelector('.aba-btn[onclick*="\'' + id + '\'"]'));
@@ -1406,6 +1483,9 @@ function limparFormulario() {
   editando = null;
   itensExtras = [];
   CAMPOS_FORM.forEach(id => document.getElementById(id).value = '');
+  document.getElementById('clienteDocTipo').value = 'cpf';
+  atualizarPlaceholderDoc();
+  document.getElementById('eventoDataFim').min = '';
   document.getElementById('freteValor').value = 0;
   document.getElementById('chkDescProg').checked = true;
   document.querySelectorAll('.chk-item').forEach(el => {
@@ -1476,7 +1556,11 @@ function carregarContrato(c) {
     horarioInicio:   limpo(c.hInicio),
     horarioTermino:  limpo(c.hTermino)
   };
+  document.getElementById('clienteDocTipo').value = c.docTipo === 'cnpj' ? 'cnpj' : 'cpf';
+  atualizarPlaceholderDoc();
+  valores.eventoDataFim = c.dataFimISO || '';
   for (const id in valores) document.getElementById(id).value = valores[id];
+  ajustarDataFim();
 
   // Itens
   (c.itens || []).forEach(item => {
@@ -1538,7 +1622,7 @@ function carregarContrato(c) {
     }
     avisos.push('⚠️ Este contrato foi salvo antes desta atualização: frete e desconto foram deduzidos do total salvo. Confira antes de salvar.');
   }
-  if (cpfIlegivel) avisos.push('⚠️ O CPF salvo não pôde ser lido. Deixe o campo vazio para mantê-lo.');
+  if (cpfIlegivel) avisos.push('⚠️ O documento (CPF/CNPJ) salvo não pôde ser lido. Deixe o campo vazio para mantê-lo.');
 
   // Sinal
   if (c.sinalTipo) aplicarTipoSinal(c.sinalTipo, c.sinalValor ?? SINAL_PADRAO);
@@ -1554,10 +1638,11 @@ function cancelarEdicao() {
 }
 
 function enviarWA() {
+  if (!validarDatas()) return;
   const dados = coletarDados();
   if (!dados.itens.length) { alert('Selecione pelo menos um brinquedo!'); return; }
   let msg = '🎡 *BRINQUEDU — ALUGUEL DE BRINQUEDOS* 🎡\n\nOlá, *' + dados.nome + '*! Segue seu orçamento:\n\n';
-  if (dados.dataF !== 'Não informada') msg += '📅 *Data:* ' + dados.dataF + '\n';
+  if (dados.dataF !== 'Não informada') msg += '📅 *' + (temPeriodo(dados) ? 'Período' : 'Data') + ':* ' + periodoF(dados) + '\n';
   msg += '⏰ *Horário:* ' + dados.hInicio + ' às ' + dados.hTermino + '\n';
   if (dados.endFesta !== 'Não informado') msg += '📍 *Local:* ' + dados.endFesta + '\n';
   msg += '\n📦 *Brinquedos:*\n• ' + dados.itens.map(i=>i.nome).join('\n• ') + '\n\n';
@@ -1570,7 +1655,7 @@ function filtrarContratos() {
   const q = document.getElementById('buscaContrato').value.toLowerCase();
   const filtrados = contratos.filter(c =>
     c.nome.toLowerCase().includes(q) ||
-    c.dataF.includes(q) ||
+    (c.dataF||'').includes(q) || (c.dataFimF||'').includes(q) ||
     (c.numero && fmtNumContrato(c.numero).includes(q))
   );
   renderContratos(filtrados);
@@ -1597,7 +1682,7 @@ function renderContratos(lista) {
       '<div>' +
       '<div class="contrato-nome">' + numBadge + escHTML(c.nome) + '</div>' +
       '<div class="contrato-meta">' +
-      (c.dataISO ? '<span class="tag tag-r">📅 ' + escHTML(c.dataF) + '</span>' : '') +
+      (c.dataISO ? '<span class="tag tag-r">📅 ' + escHTML(periodoF(c)) + '</span>' : '') +
       '<span class="tag">⏰ ' + escHTML(c.hInicio) + ' – ' + escHTML(c.hTermino) + '</span>' +
       '<span class="tag">📍 ' + escHTML(c.endFesta) + '</span>' +
       '<span class="tag">Salvo em ' + escHTML(c.criadoEm) + '</span>' +
@@ -1641,8 +1726,8 @@ function gerarHTMLContrato(c) {
   const numDisplay = c.numero ? ' — Contrato ' + fmtNumContrato(c.numero) : '';
   return '<div class="ct-topo"><h1>CONTRATO DE LOCAÇÃO DE BRINQUEDOS' + escHTML(numDisplay) + '</h1><p>BrinqueDu — Locação de Brinquedos para Festas</p></div>' +
     '<div class="ct-secao"><h4>Dados da Empresa (Locador)</h4><div class="ct-caixa"><p><strong>Empresa:</strong> BrinqueDu — Locação de Brinquedos</p><p><strong>Responsável:</strong> Duilliam Mateus Amorim Aleixo</p><p><strong>CNPJ:</strong> 59.440.808/0001-32 &nbsp; <strong>CPF:</strong> 460.935.258-30</p></div></div>' +
-    '<div class="ct-secao"><h4>Dados do Cliente (Locatária)</h4><div class="ct-caixa"><p><strong>Nome:</strong> ' + escHTML(c.nome) + '</p><p><strong>CPF:</strong> ' + escHTML(c.cpf) + ' &nbsp; <strong>Tel:</strong> ' + escHTML(c.tel) + '</p><p><strong>E-mail:</strong> ' + escHTML(c.email) + '</p><p><strong>Endereço:</strong> ' + escHTML(c.endCliente) + '</p></div></div>' +
-    '<div class="ct-secao"><h4>Dados do Evento</h4><div class="ct-caixa"><p><strong>Local:</strong> ' + escHTML(c.endFesta) + '</p><p><strong>Data:</strong> ' + escHTML(c.dataF) + ' &nbsp; <strong>Horário:</strong> ' + escHTML(c.hInicio) + ' às ' + escHTML(c.hTermino) + '</p></div></div>' +
+    '<div class="ct-secao"><h4>Dados do Cliente (Locatária)</h4><div class="ct-caixa"><p><strong>Nome:</strong> ' + escHTML(c.nome) + '</p><p><strong>' + rotuloDoc(c) + ':</strong> ' + escHTML(c.cpf) + ' &nbsp; <strong>Tel:</strong> ' + escHTML(c.tel) + '</p><p><strong>E-mail:</strong> ' + escHTML(c.email) + '</p><p><strong>Endereço:</strong> ' + escHTML(c.endCliente) + '</p></div></div>' +
+    '<div class="ct-secao"><h4>Dados do Evento</h4><div class="ct-caixa"><p><strong>Local:</strong> ' + escHTML(c.endFesta) + '</p><p><strong>' + (temPeriodo(c) ? 'Período' : 'Data') + ':</strong> ' + escHTML(periodoF(c)) + ' &nbsp; <strong>Horário:</strong> ' + escHTML(c.hInicio) + ' às ' + escHTML(c.hTermino) + '</p></div></div>' +
     '<div class="ct-secao"><h4>Brinquedos Locados</h4><div class="ct-caixa">' + itensHtml + '</div></div>' +
     '<div class="ct-secao"><h4>Valores</h4><div class="ct-valores">' +
     '<div class="ct-valor-item"><div class="lbl">Total da Locação</div><div class="val">R$ ' + (c.total||0).toFixed(2).replace('.',',') + '</div></div>' +
@@ -1664,6 +1749,7 @@ function gerarHTMLContrato(c) {
 }
 
 function imprimirContrato() {
+  if (!validarDatas()) return;
   const dados = coletarDados();
   if (!dados.itens.length) { alert('Selecione pelo menos um brinquedo!'); return; }
   document.getElementById('printArea').innerHTML = gerarHTMLContrato(dados);
@@ -1679,7 +1765,7 @@ function imprimirModalContrato() {
 function waContrato(docId) {
   const c = contratos.find(x => x._docId === docId);
   if (!c) return;
-  let msg = '🎡 *BRINQUEDU* 🎡\n\nOlá, *' + c.nome + '*!\nContrato ' + fmtNumContrato(c.numero) + '\n\n📅 ' + c.dataF + ' · ⏰ ' + c.hInicio + ' às ' + c.hTermino + '\n📍 ' + c.endFesta + '\n\n📦 *Brinquedos:*\n• ' + c.itens.map(i=>i.nome||i).join('\n• ') + '\n\n💰 *Total: ' + fmt(c.total) + '*\n✅ Sinal: ' + textoSinal(c) + '\n💵 Saldo: ' + fmt(c.saldo) + '\n\nPosso confirmar? 🎉';
+  let msg = '🎡 *BRINQUEDU* 🎡\n\nOlá, *' + c.nome + '*!\nContrato ' + fmtNumContrato(c.numero) + '\n\n📅 ' + periodoF(c) + ' · ⏰ ' + c.hInicio + ' às ' + c.hTermino + '\n📍 ' + c.endFesta + '\n\n📦 *Brinquedos:*\n• ' + c.itens.map(i=>i.nome||i).join('\n• ') + '\n\n💰 *Total: ' + fmt(c.total) + '*\n✅ Sinal: ' + textoSinal(c) + '\n💵 Saldo: ' + fmt(c.saldo) + '\n\nPosso confirmar? 🎉';
   window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(msg), '_blank');
 }
 
@@ -1704,14 +1790,16 @@ function renderAgenda() {
   const ultimoDia   = new Date(anoAtual, mesAtual + 1, 0);
   const startDow    = primeiroDia.getDay();
 
+  // Cada contrato aparece em todos os dias do período (início → fim)
+  const iniMes = isoData(anoAtual, mesAtual, 1);
+  const fimMes = isoData(anoAtual, mesAtual, ultimoDia.getDate());
+  const noMes  = c => c.dataISO && c.dataISO <= fimMes && fimISO(c) >= iniMes;
   const eventosPorDia = {};
-  contratos.forEach(c => {
-    if (!c.dataISO) return;
-    const d = new Date(c.dataISO + 'T00:00:00');
-    if (d.getMonth() === mesAtual && d.getFullYear() === anoAtual) {
-      const k = d.getDate();
-      if (!eventosPorDia[k]) eventosPorDia[k] = [];
-      eventosPorDia[k].push(c);
+  contratos.filter(noMes).forEach(c => {
+    const fim = fimISO(c);
+    for (let d = 1; d <= ultimoDia.getDate(); d++) {
+      const k = isoData(anoAtual, mesAtual, d);
+      if (k >= c.dataISO && k <= fim) (eventosPorDia[d] = eventosPorDia[d] || []).push(c);
     }
   });
 
@@ -1741,11 +1829,7 @@ function renderAgenda() {
   }
   document.getElementById('calGrid').innerHTML = html;
 
-  const contsMes = contratos.filter(c => {
-    if (!c.dataISO) return false;
-    const d = new Date(c.dataISO + 'T00:00:00');
-    return d.getMonth()===mesAtual && d.getFullYear()===anoAtual;
-  }).sort((a,b) => a.dataISO.localeCompare(b.dataISO));
+  const contsMes = contratos.filter(noMes).sort((a,b) => a.dataISO.localeCompare(b.dataISO));
 
   const listaEl = document.getElementById('eventosLista');
   if (!contsMes.length) {
@@ -1766,6 +1850,7 @@ function renderAgenda() {
       '<div class="evento-info">' +
       '<div class="ev-nome">' + numBadge + escHTML(c.nome) + '</div>' +
       '<div class="ev-detalhe">' +
+      (temPeriodo(c) ? '<span class="tag tag-r">📅 ' + escHTML(periodoF(c)) + '</span>' : '') +
       '<span class="tag">⏰ ' + escHTML(c.hInicio) + ' – ' + escHTML(c.hTermino) + '</span>' +
       (c.endFesta !== 'Não informado' ? '<span class="tag">📍 ' + escHTML(c.endFesta) + '</span>' : '') +
       '<span class="tag">📞 ' + escHTML(c.tel) + '</span>' +
@@ -2046,6 +2131,9 @@ function renderSaidas() {
 }
 
 // ── Expor ao HTML (module scope) ──────────────────────────
+window.trocarDocTipo         = trocarDocTipo;
+window.mascararDoc           = mascararDoc;
+window.ajustarDataFim        = ajustarDataFim;
 window.setTipoSinal          = setTipoSinal;
 window.editarSinal           = editarSinal;
 window.alterarQtd            = alterarQtd;
